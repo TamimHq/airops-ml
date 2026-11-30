@@ -20,21 +20,45 @@ flowchart LR
 
 ## Results
 
-> Filled in from the Colab run (notebook section 8 prints this table).
+Trained on a Colab GPU (XGBoost, 3.76M training flights, 20 s). All numbers are on data the models never saw.
 
-| Delay model (held-out test: last week of Sep + Nov–Dec 2015) | Model | Route-history baseline |
-|---|---|---|
-| ROC-AUC | _tbd_ | _tbd_ |
-| PR-AUC | _tbd_ | _tbd_ |
-| Brier score | _tbd_ | _tbd_ |
-| Top-decile lift | _tbd_ | – |
+### Disruption risk: held-out test of 1.04M flights (late Sep + Nov–Dec 2015)
 
-| Demand model (4 origins × 12-month backtest) | WAPE (segments) | WAPE (total) |
+| Metric | XGBoost model | Route-history baseline |
 |---|---|---|
-| seasonal_naive | _tbd_ | _tbd_ |
-| holt_winters | _tbd_ | _tbd_ |
-| xgb_global | _tbd_ | _tbd_ |
-| ensemble | _tbd_ | _tbd_ |
+| ROC-AUC | **0.655** | 0.561 |
+| PR-AUC (base rate 0.19) | **0.341** | 0.218 |
+| Brier score (lower is better) | **0.1435** | 0.1530 |
+| Top-decile lift | **2.11×** | – |
+
+- The riskiest 10% of scheduled flights are disrupted **2.1× as often** as the average flight. That makes them a useful shortlist for crew-reserve and rebooking planning.
+- PR-AUC is **56% higher** than a naive "how often is this route late" baseline.
+- The model uses only schedule-time information. Models that also use actual departure delay score much higher, but that information only exists once the flight has left.
+
+**What drives risk** (mean |SHAP| on 50k test flights):
+
+| Rank | Feature | Meaning |
+|---|---|---|
+| 1 | `turnaround_min` | Scheduled buffer since the aircraft's previous arrival. Tight turns propagate delays |
+| 2 | `dep_min_of_day` | Later departures inherit the network's accumulated delays |
+| 3 | `leg_of_day` | Later legs of an aircraft's day carry more accumulated risk |
+| 4 | `airline` | Carrier operating practices |
+| 5 | `origin` | Airport-level congestion and weather exposure |
+
+The top three drivers are all **aircraft-rotation features**, which confirms that delay propagation through the schedule matters more than any single route or airport.
+
+### Demand forecasting: rolling-origin backtest (4 origins × 12-month horizon, 8 world regions, data to Aug 2026)
+
+| Model | WAPE, per region | WAPE, total traffic |
+|---|---|---|
+| seasonal_naive (same month last year) | 0.049 | 0.034 |
+| holt_winters (post-COVID fit) | 0.046 | 0.029 |
+| xgb_global (YoY-growth model) | 0.043 | 0.030 |
+| **ensemble** ⭐ (deployed) | **0.038** | **0.021** |
+
+- The deployed ensemble forecasts total monthly traffic 12 months ahead to within about **2%**, and each region to within about **4%**.
+- That's **22% better per region and 39% better on total traffic** than the seasonal-naive baseline.
+- Forecasts ship with empirical 80% prediction intervals taken from backtest errors.
 
 ## Design decisions
 
@@ -77,11 +101,15 @@ curl -X POST localhost:8000/predict/delay -H "Content-Type: application/json" -d
   "sched_dep": "18:30", "sched_arr": "21:45", "scheduled_time": 135, "distance": 733}'
 ```
 ```jsonc
-// illustrative output
-{"disruption_probability": 0.41, "risk_band": "high", "flagged": true,
- "network_base_rate": 0.18,
- "top_drivers": [{"feature": "dep_min_of_day", "value": 1110, "effect": "increases risk", "shap": 0.31}, ...]}
+// real output from the trained model
+{"disruption_probability": 0.2141, "risk_band": "medium", "flagged": true,
+ "network_base_rate": 0.2229,
+ "top_drivers": [
+   {"feature": "dest", "value": "LGA", "effect": "increases risk", "shap": 0.3151},
+   {"feature": "dep_min_of_day", "value": 1110.0, "effect": "increases risk", "shap": 0.2754},
+   {"feature": "turnaround_min", "value": 46.0, "effect": "decreases risk", "shap": -0.1526}]}
 ```
+The same flight scheduled at 06:00 scores **0.095**: early flights haven't yet absorbed the day's delays.
 ```bash
 curl "localhost:8000/forecast/demand?segment=Asia&horizon=6"
 ```
@@ -118,6 +146,6 @@ Dockerfile             slim CPU serving image, non-root, healthcheck
 The pipeline needs only a schedule (date, carrier, origin, destination, scheduled times, tail) and an outcome, which any reservation or flight-ops system has. For a Dhaka-based network the obvious extra features are **weather** (winter fog at DAC, monsoon), **slot congestion at DAC**, and **booking-curve signals** for demand (seats sold N days before departure), which would also enable no-show and overbooking models.
 
 ## Limitations
-- The 2015 US data has no weather features. Adding METAR/NOAA weather is the biggest expected gain.
+- The 2015 US data has no weather features. Adding METAR/NOAA weather is the biggest expected gain. Early stopping at 134 trees shows the schedule-only features are nearly saturated.
 - October 2015 is excluded because the source uses numeric airport IDs that month.
 - SFO airport traffic stands in for airline network demand. A real deployment would forecast per route and per fare class from the airline's own bookings.
