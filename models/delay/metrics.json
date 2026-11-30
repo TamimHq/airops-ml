@@ -1,0 +1,37 @@
+{
+  "device": "cuda",
+  "n_train": 3761667,
+  "n_valid": 530327,
+  "n_test": 1040920,
+  "test_period": "2015-09-25 to 2015-12-31",
+  "train_base_rate": 0.22286023722993023,
+  "test_base_rate": 0.18650328555508588,
+  "best_iteration": 134,
+  "train_seconds": 20.5,
+  "test_model_raw": {
+    "roc_auc": 0.6550911778369944,
+    "pr_auc": 0.346594850874428,
+    "brier": 0.14541308046874196,
+    "log_loss": 0.4608595532189934
+  },
+  "test_model_calibrated": {
+    "roc_auc": 0.6550273059603884,
+    "pr_auc": 0.34141514093311975,
+    "brier": 0.14350986329183346,
+    "log_loss": 0.4607366511515716
+  },
+  "test_baseline_route_rate": {
+    "roc_auc": 0.5614894855277632,
+    "pr_auc": 0.2183843879712185,
+    "brier": 0.15299448266798812,
+    "log_loss": 0.48719359131048606
+  },
+  "threshold": 0.16,
+  "test_at_threshold": {
+    "precision": 0.2796921390772351,
+    "recall": 0.5284363973523579,
+    "f1": 0.36578217369911076,
+    "flagged_share": 0.352370018829497
+  },
+  "top_decile_lift": 2.105854173642053
+}

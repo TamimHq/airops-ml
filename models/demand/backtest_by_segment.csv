@@ -1,0 +1,37 @@
+segment,model,wape
+All segments,ensemble,0.020778672795669893
+All segments,holt_winters,0.02865203491565242
+All segments,seasonal_naive,0.03404727842945463
+All segments,xgb_global,0.0299128610553326
+Asia,ensemble,0.05418616238691715
+Asia,holt_winters,0.07303772252415987
+Asia,seasonal_naive,0.04258298633836212
+Asia,xgb_global,0.03989382075550818
+Australia / Oceania,ensemble,0.06527752987797657
+Australia / Oceania,holt_winters,0.0938129473808548
+Australia / Oceania,seasonal_naive,0.042808629421149595
+Australia / Oceania,xgb_global,0.05955714601820484
+Canada,ensemble,0.0815287157704032
+Canada,holt_winters,0.08892098375839894
+Canada,seasonal_naive,0.08323101596638849
+Canada,xgb_global,0.08876119853793195
+Central America,ensemble,0.13339125621207965
+Central America,holt_winters,0.1296543099560706
+Central America,seasonal_naive,0.1842720815520239
+Central America,xgb_global,0.1538139301966333
+Europe,ensemble,0.04089399254319207
+Europe,holt_winters,0.035596183106405097
+Europe,seasonal_naive,0.03473659976284242
+Europe,xgb_global,0.04914719792363873
+Mexico,ensemble,0.08053770721976368
+Mexico,holt_winters,0.06946183123653384
+Mexico,seasonal_naive,0.07294155808097057
+Mexico,xgb_global,0.09802905561004165
+Middle East,ensemble,0.1931213873871842
+Middle East,holt_winters,0.185936597974342
+Middle East,seasonal_naive,0.13498604255033636
+Middle East,xgb_global,0.22448340496855076
+US,ensemble,0.027516627838508324
+US,holt_winters,0.03552700684999026
+US,seasonal_naive,0.0463047182153178
+US,xgb_global,0.034245393779029625

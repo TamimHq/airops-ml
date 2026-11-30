@@ -1,0 +1,36 @@
+{
+  "best_model": "ensemble",
+  "horizon": 12,
+  "segment_col": "geo_region",
+  "last_actual": "2026-08-01",
+  "segments": [
+    "All segments",
+    "Asia",
+    "Australia / Oceania",
+    "Canada",
+    "Central America",
+    "Europe",
+    "Mexico",
+    "Middle East",
+    "US"
+  ],
+  "backtest": {
+    "seasonal_naive": {
+      "wape_segments": 0.048867463877203025,
+      "wape_total": 0.03404727842945463
+    },
+    "holt_winters": {
+      "wape_segments": 0.045889359902366283,
+      "wape_total": 0.02865203491565242
+    },
+    "xgb_global": {
+      "wape_segments": 0.042733286599549225,
+      "wape_total": 0.0299128610553326
+    },
+    "ensemble": {
+      "wape_segments": 0.037983024050613094,
+      "wape_total": 0.020778672795669893
+    }
+  },
+  "n_folds": 4
+}
