@@ -9,3 +9,4 @@ data/*
 # model artifacts: commit the small ones, skip prediction dumps
 models/**/test_predictions.parquet
 models/**/backtest.csv
+*.egg-info/

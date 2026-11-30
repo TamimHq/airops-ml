@@ -89,11 +89,25 @@ python -m airops.demand --data    data/sfo_passengers.csv  --out models/demand
 Data: [US DOT 2015 Flight Delays (Kaggle)](https://www.kaggle.com/datasets/usdot/flight-delays) · [SFO Air Traffic Passenger Statistics (DataSF)](https://data.sfgov.org/Transportation/Air-Traffic-Passenger-Statistics/rkru-6vcg)
 
 ### 3. Serve
+Trained models are already in `models/`, so you can start the API straight away.
+
+**Windows (PowerShell):**
+```powershell
+.\run_api.ps1        # installs dependencies on first run, then starts the server
+```
+
+**macOS / Linux:**
 ```bash
-uvicorn api.main:app --reload                       # or:
+pip install -r requirements.txt && pip install -e . --no-deps
+uvicorn api.main:app --reload
+```
+
+**Docker:**
+```bash
 docker build -t airops-ml . && docker run -p 8000:8000 airops-ml
 ```
-Interactive docs: http://localhost:8000/docs
+
+Open http://localhost:8000/docs, expand **POST /predict/delay**, click **Try it out** (a valid example is pre-filled) and then **Execute**. Check http://localhost:8000/health: it should show both models as `true`.
 
 ```bash
 curl -X POST localhost:8000/predict/delay -H "Content-Type: application/json" -d '{

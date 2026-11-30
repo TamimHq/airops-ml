@@ -6,20 +6,29 @@ Docs at http://localhost:8000/docs
 """
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
+import sys
 from contextlib import asynccontextmanager
-import datetime as dt
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel, Field, field_validator
+ROOT = Path(__file__).resolve().parent.parent
+# Lets `uvicorn api.main:app` work even if the package wasn't pip-installed.
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
+from fastapi import FastAPI, HTTPException, Query  # noqa: E402
+from fastapi.responses import RedirectResponse  # noqa: E402
+from pydantic import BaseModel, ConfigDict, Field, field_validator  # noqa: E402
 
 from airops import __version__
 from airops.delay import DelayPredictor
 from airops.demand import DemandForecaster
 
-MODEL_DIR = Path(os.getenv("MODEL_DIR", "models"))
+# Resolve relative to the repo, not the current directory, so the API finds
+# the models whichever folder you start it from.
+MODEL_DIR = Path(os.getenv("MODEL_DIR", ROOT / "models"))
 state: dict = {}
 
 
@@ -47,6 +56,13 @@ HHMM = re.compile(r"^([01]\d|2[0-3]):?([0-5]\d)$")
 
 
 class Flight(BaseModel):
+    # Pre-fills a valid request in Swagger's "Try it out".
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "date": "2015-12-23", "airline": "AA", "origin": "ORD", "dest": "LGA",
+        "sched_dep": "18:30", "sched_arr": "21:45",
+        "scheduled_time": 135, "distance": 733,
+    }]})
+
     date: dt.date = Field(examples=["2015-12-23"])
     airline: str = Field(examples=["AA"], description="IATA airline code")
     origin: str = Field(examples=["ORD"], description="IATA airport code")
@@ -104,6 +120,11 @@ def _need(name: str):
     if m is None:
         raise HTTPException(503, f"{name} model not loaded — train it first (see README)")
     return m
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/docs")
 
 
 @app.get("/health")

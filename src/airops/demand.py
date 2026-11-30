@@ -28,7 +28,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xgboost as xgb
-from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
 from .utils import save_json
 
@@ -98,6 +97,7 @@ def holt_winters(y: pd.Series, h: int) -> np.ndarray:
     hist = post if len(post) >= POST_COVID_MIN_MONTHS else y[y.index < COVID_START]
     if len(hist) < 24:
         hist = y
+    from statsmodels.tsa.holtwinters import ExponentialSmoothing  # training only
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")

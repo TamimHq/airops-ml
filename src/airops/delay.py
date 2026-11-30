@@ -18,23 +18,15 @@ import argparse
 import time
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 import xgboost as xgb
 from pandas.tseries.holiday import USFederalHolidayCalendar
-from sklearn.isotonic import IsotonicRegression
-from sklearn.metrics import (
-    average_precision_score,
-    brier_score_loss,
-    f1_score,
-    log_loss,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-)
 
-from .utils import detect_device, save_json
+from .utils import detect_device, load_json, save_json
+
+# scikit-learn (and therefore scipy) is imported only inside train(), so the
+# API can serve predictions without it — useful where scipy DLLs are blocked.
 
 RAW_COLS = [
     "YEAR", "MONTH", "DAY", "AIRLINE", "FLIGHT_NUMBER", "TAIL_NUMBER",
@@ -253,6 +245,8 @@ def time_split(df: pd.DataFrame, train_frac=0.70, valid_frac=0.10):
 
 
 def _metrics(y, p) -> dict:
+    from sklearn.metrics import (average_precision_score, brier_score_loss,
+                                 log_loss, roc_auc_score)
     return {
         "roc_auc": float(roc_auc_score(y, p)),
         "pr_auc": float(average_precision_score(y, p)),
@@ -269,6 +263,10 @@ def train(
     n_estimators: int = 3000,
     seed: int = 42,
 ) -> dict:
+    import joblib
+    from sklearn.isotonic import IsotonicRegression
+    from sklearn.metrics import f1_score, precision_score, recall_score
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     device = detect_device(device)
@@ -391,6 +389,7 @@ def train(
         "definition": "cancelled OR diverted OR arrival delay >= 15 min",
     }
     joblib.dump({"calibrator": calibrator, "meta": meta}, out / "bundle.joblib")
+    export_serving_files(calibrator, meta, out)
     save_json(metrics, out / "metrics.json")
     importance.to_csv(out / "feature_importance.csv", index=False)
     pd.DataFrame(
@@ -419,6 +418,15 @@ def _print_summary(m: dict) -> None:
 # --------------------------------------------------------------------------
 # Inference
 # --------------------------------------------------------------------------
+def export_serving_files(calibrator, meta: dict, out_dir: str | Path) -> None:
+    """Write meta + isotonic calibration as plain JSON so serving needs no sklearn."""
+    out = Path(out_dir)
+    save_json(meta, out / "meta.json")
+    save_json({"x": [float(v) for v in calibrator.X_thresholds_],
+               "y": [float(v) for v in calibrator.y_thresholds_]},
+              out / "calibration.json")
+
+
 class DelayPredictor:
     """Loads trained artifacts and scores flights (used by the API)."""
 
@@ -427,9 +435,17 @@ class DelayPredictor:
         self.booster = xgb.Booster()
         self.booster.load_model(model_dir / "model.ubj")
         self.booster.set_param({"device": "cpu"})
-        bundle = joblib.load(model_dir / "bundle.joblib")
-        self.calibrator = bundle["calibrator"]
-        self.meta = bundle["meta"]
+        if (model_dir / "calibration.json").exists():
+            self.meta = load_json(model_dir / "meta.json")
+            cal = load_json(model_dir / "calibration.json")
+            x, y = np.asarray(cal["x"]), np.asarray(cal["y"])
+        else:  # older artifacts: fall back to the pickled sklearn bundle
+            import joblib
+            bundle = joblib.load(model_dir / "bundle.joblib")
+            self.meta = bundle["meta"]
+            x, y = bundle["calibrator"].X_thresholds_, bundle["calibrator"].y_thresholds_
+        # Same as IsotonicRegression(out_of_bounds="clip").predict
+        self._calibrate = lambda p: np.interp(p, x, y)
         self.it = (0, self.meta["best_iteration"])
 
     def _frame(self, records: list[dict]) -> pd.DataFrame:
@@ -444,7 +460,7 @@ class DelayPredictor:
         X = self._frame(records)
         dm = xgb.DMatrix(X, enable_categorical=True)
         raw = self.booster.predict(dm, iteration_range=self.it)
-        prob = self.calibrator.predict(raw)
+        prob = self._calibrate(raw)
         contrib = self.booster.predict(dm, pred_contribs=True, iteration_range=self.it)[:, :-1]
         base = self.meta["base_rate"]
         results = []
