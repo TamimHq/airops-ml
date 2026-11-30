@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+.pytest_cache/
+# raw data is large — download it instead (see README)
+data/*
+!data/.gitkeep
+# model artifacts: commit the small ones, skip prediction dumps
+models/**/test_predictions.parquet
+models/**/backtest.csv

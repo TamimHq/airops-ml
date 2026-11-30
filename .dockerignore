@@ -1,0 +1,7 @@
+data/
+notebooks/
+tests/
+.git/
+**/__pycache__
+**/*.parquet
+models/**/backtest.csv
